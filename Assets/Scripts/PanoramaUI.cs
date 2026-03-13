@@ -372,26 +372,20 @@ public class PanoramaUI : MonoBehaviour
             GUI.color = oc;
         }
 
-        // Viewport indicator with correct screen aspect ratio
+        // Viewport indicator
         Vector3 fwd = cam.transform.forward;
         float lon = Mathf.Atan2(fwd.x, fwd.z);
         float lat = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f));
         float uvX = Mathf.Repeat(lon / (2f*Mathf.PI) + 0.5f, 1f);
-        float uvY = 0.5f - lat / Mathf.PI;
+        // Flip Y: in equirectangular, top=north pole, but GUI y=0 is top
+        // Looking up (lat>0) should move indicator UP in minimap
+        float uvY = 0.5f + lat / Mathf.PI;
 
-        // Use screen aspect ratio for the viewport rectangle
+        // Viewport size: always maintain screen aspect ratio
         float screenAspect = (float)Screen.width / Screen.height;
         float vFov = proj.calculatedVerticalFOV / 180f;
-        float hFov = proj.calculatedHorizontalFOV / 360f;
-        
-        float vpW = Mathf.Clamp(tr.width * hFov, 8, tr.width);
         float vpH = Mathf.Clamp(tr.height * vFov, 6, tr.height);
-
-        // Ensure aspect ratio matches the screen
-        float currentAR = vpW / vpH;
-        float targetAR = (tr.width * hFov) / (tr.height * vFov);
-        if (targetAR > 0.01f && currentAR / targetAR < 0.9f)
-            vpW = vpH * targetAR;
+        float vpW = Mathf.Clamp(vpH * screenAspect * (tr.width / tr.height), 8, tr.width);
 
         float vpX = tr.x + uvX * tr.width - vpW * 0.5f;
         float vpY = tr.y + uvY * tr.height - vpH * 0.5f;
@@ -403,12 +397,10 @@ public class PanoramaUI : MonoBehaviour
         float roll = cam.transform.eulerAngles.z;
         if (Mathf.Abs(roll) > 1f && Mathf.Abs(roll - 360f) > 1f)
         {
-            // Draw 4 corner dots to indicate rotation
             float r = (roll > 180 ? roll - 360 : roll) * Mathf.Deg2Rad;
             float cx = vpX + vpW * 0.5f, cy = vpY + vpH * 0.5f;
             float cos = Mathf.Cos(r), sin = Mathf.Sin(r);
             float hw = vpW * 0.5f, hh = vpH * 0.5f;
-            // Draw rotated rectangle corners
             Vector2[] corners = {
                 new Vector2(-hw,-hh), new Vector2(hw,-hh),
                 new Vector2(hw,hh), new Vector2(-hw,hh)
@@ -418,13 +410,11 @@ public class PanoramaUI : MonoBehaviour
                 Vector2 c0 = corners[i], c1 = corners[(i+1)%4];
                 Vector2 p0 = new Vector2(cx + c0.x*cos - c0.y*sin, cy + c0.x*sin + c0.y*cos);
                 Vector2 p1 = new Vector2(cx + c1.x*cos - c1.y*sin, cy + c1.x*sin + c1.y*cos);
-                // Approximate line with thin rects
                 DrawLine(p0, p1, 2f);
             }
         }
         else
         {
-            // Simple axis-aligned rectangle
             GUI.DrawTexture(new Rect(vp.x,vp.y,vp.width,2), white);
             GUI.DrawTexture(new Rect(vp.x,vp.yMax-2,vp.width,2), white);
             GUI.DrawTexture(new Rect(vp.x,vp.y,2,vp.height), white);
